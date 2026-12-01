@@ -311,13 +311,14 @@ void HGCHEbackDigitizer::runRealisticSciDigitizer(std::unique_ptr<HGCalDigiColle
 
     HGCScintillatorDetId scId(id.rawId());
     radius = static_cast<const HGCalGeometry*>(theGeom)->getPosition(scId).perp();
-    //double edge(static_cast<const HGCalGeometry*>(theGeom)->edge(scId));
-    double edge(pow(static_cast<const HGCalGeometry*>(theGeom)->getArea(scId),0.5));
+    double edge(static_cast<const HGCalGeometry*>(theGeom)->edge(scId));
+    //double edge(pow(static_cast<const HGCalGeometry*>(theGeom)->getArea(scId),0.5));
+    //assert(edge>0.9*pow(static_cast<const HGCalGeometry*>(theGeom)->getArea(scId),0.5));
+    //assert(edge<1.1*pow(static_cast<const HGCalGeometry*>(theGeom)->getArea(scId),0.5));
     auto opChar = scal_.scaleByDoseLy(scId, radius, edge, id.rawId(), sigma_);  // using new for digitiser update
     scaledLYPerMip = opChar.lySF;
     tunedNoise = opChar.n / nPEperMIP_ * scaledLYPerMip;
     gainIdx = opChar.gain;
-    thrADC = std::floor(vanillaADCThr * scaledLYPerMip * gainValue);
     float adcLsb = 1;
     maxADC = 1024 - pedestal;  // UPD: max ADC not 1024, since some of it will be taken by the pedestal, recalculating.
     if ((scId.layer() == 7 + 4) || (scId.layer() == 7 + 7) || (scId.layer() == 7 + 8)) {  // TESTBEAM
@@ -327,6 +328,7 @@ void HGCHEbackDigitizer::runRealisticSciDigitizer(std::unique_ptr<HGCalDigiColle
       gainValue = 1.47;
       nTotalPx = 17459;
     }
+    thrADC = std::floor(vanillaADCThr * scaledLYPerMip * gainValue);
 
     //} // ----------------------------------------------------------------------------------------------------------------------------------
 

@@ -109,8 +109,10 @@ public:
         gain = 1.47;
         nTotalPx = 17459;
       }
-      //double edge = geom_->edge(scId);
-      double edge = pow(geom_->getArea(scId),0.5);
+      double edge = geom_->edge(scId);
+      //double edge = pow(geom_->getArea(scId),0.5);
+      //assert(edge<1.1*pow(geom_->getArea(scId),0.5));
+      //assert(edge>0.9*pow(geom_->getArea(scId),0.5));
       double ly;
       if ((scId.layer() == 7 + 4) || (scId.layer() == 7 + 7) ||
           (scId.layer() == 7 + 8))  // CERN stack FNAL layers with 2mm2
@@ -122,6 +124,8 @@ public:
         ly = HGCalSciNoiseMap::lyVsize(2, 10, edge, 4, 4);
       //double expadc = gain * ly;
       //double satmipss = amplitude_ / expadc;
+      //assert(satmipss * desat(amplitude_, gain, nTotalPx)<1.1*(-nTotalPx * log(1 - ((amplitude_ / gain) / nTotalPx)) / ly));
+      //assert(satmipss * desat(amplitude_, gain, nTotalPx)>0.9*(-nTotalPx * log(1 - ((amplitude_ / gain) / nTotalPx)) / ly));
       //amplitude_ = satmipss * desat(amplitude_, gain, nTotalPx);
       amplitude_ = -nTotalPx * log(1 - ((amplitude_ / gain) / nTotalPx)) / ly;
     } else {
