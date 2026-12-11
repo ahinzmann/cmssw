@@ -102,26 +102,26 @@ public:
       double gain = fCPerMIP_[1];
       double nTotalPx = fCPerMIP_[2];
       HGCScintillatorDetId scId(dataFrame.id().rawId());
-      if ((scId.layer() == 7 + 4) || (scId.layer() == 7 + 7) || (scId.layer() == 7 + 8)) {  // TESTBEAM
+      /*if ((scId.layer() == 7 + 4) || (scId.layer() == 7 + 7) || (scId.layer() == 7 + 8)) {  // TESTBEAM
         gain = 1.84;
         nTotalPx = 8649;
       } else {
         gain = 1.47;
         nTotalPx = 17459;
-      }
+      }*/
       double edge = geom_->edge(scId);
       //double edge = pow(geom_->getArea(scId),0.5);
       //assert(edge<1.1*pow(geom_->getArea(scId),0.5));
       //assert(edge>0.9*pow(geom_->getArea(scId),0.5));
-      double ly;
-      if ((scId.layer() == 7 + 4) || (scId.layer() == 7 + 7) ||
+      double ly(HGCalSciNoiseMap::lyVsize(scId.type(), 0, edge, 9, 1.65));
+      /*if ((scId.layer() == 7 + 4) || (scId.layer() == 7 + 7) ||
           (scId.layer() == 7 + 8))  // CERN stack FNAL layers with 2mm2
         ly = HGCalSciNoiseMap::lyVsize(2, 10, edge, 2, 4);
       else if ((scId.layer() == 7 + 9) &&
                ((scId.ring() == 18 + 3) || (scId.ring() == 18 + 4)))  // CERN stack cast tiles
         ly = HGCalSciNoiseMap::lyVsize(1, 10, edge, 4, 4);
       else
-        ly = HGCalSciNoiseMap::lyVsize(2, 10, edge, 4, 4);
+        ly = HGCalSciNoiseMap::lyVsize(2, 10, edge, 4, 4);*/
       //double expadc = gain * ly;
       //double satmipss = amplitude_ / expadc;
       //assert(satmipss * desat(amplitude_, gain, nTotalPx)<1.1*(-nTotalPx * log(1 - ((amplitude_ / gain) / nTotalPx)) / ly));

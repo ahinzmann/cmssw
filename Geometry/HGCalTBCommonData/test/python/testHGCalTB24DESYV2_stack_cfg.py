@@ -5,7 +5,7 @@ particleEnergy=20
 #particle="muon"
 #particleEnergy=200
 
-pgun_pos="_cernstack_2026Dec1_reality"
+pgun_pos="_cernstack_2026Dec1_phase2like_gain0p35_ov1p65_debugging"
 
 #pgun_pos="_200events_x2_y160_z400_digitiser_mipthreshold_granularity30_adjusted"#####
 
@@ -250,10 +250,12 @@ process.generator = cms.EDProducer("FlatRandomAngleEGunProducer",
 
         MinPhi = cms.double(0.0),
         MaxPhi = cms.double(0.0),
-        MinX = cms.double(0.955-0.25-0.5-0.5 if particleEnergy==100 else 1.555-0.25-0.3-0.5),
-        MaxX = cms.double(1.155+0.25+0.5+0.5 if particleEnergy==100 else 1.755+0.25+0.3+0.5),
+        MinX = cms.double(0.955-0.25-0.5-0.5+0.75 if particleEnergy==100 else 1.555-0.25-0.3-0.5),
+        MaxX = cms.double(1.155+0.25+0.5+0.5+0.75+0.75 if particleEnergy==100 else 1.755+0.25+0.3+0.5+0.2),
         MinY = cms.double(165.062-0.25-0.3-0.5 if particleEnergy==100 else 164.562-0.25-0.1),
         MaxY = cms.double(167.062+0.25+0.3+0.5 if particleEnergy==100 else 166.562+0.25+0.1),
+        #MinY = cms.double(105.0),
+        #MaxY = cms.double(105.0),
         #ParticlesPerPosition = cms.int32(500),  # Number of particles at each position
         ZPosition = cms.double(400.0),
         PartID = cms.vint32((-211 if particle == "piminus" else (13 if particle == "muon" else 11)))  # Particle ID
@@ -407,10 +409,10 @@ print(len(process.hgcalLayerClustersHSci.plugin.dEdXweights))
 process.HGCalRecHit.layerWeights = process.hgcalLayerClustersHSci.plugin.dEdXweights
 
 process.mix.digitizers.hgcalHEback.tofDelay=0 # line to adjust the digitizer to adjust for the time of arrival of particles shot from close to the detector
-process.mix.digitizers.hgcalHEback.digiCfg.feCfg.adcThreshold_fC=0.5 # MIP threshold in digitizer
-process.mix.digitizers.hgcalHEback.digiCfg.sigma=0.05 # sdPixels parameter name used instead of creating a new called sigma for simplicity TODO: fix
-process.mix.digitizers.hgcalHEback.digiCfg.gain=1.47 # Gain of 0.7 is for ConvGain 4, Overvoltage 2V. For testbeam 2mm^2 the gain should be 2.08. For testbeam 4mm^2 the gain should be 1.47
-process.mix.digitizers.hgcalHEback.digiCfg.nTotalPE=17500 #cms.double(39984), # UPD: number of pixels for 9 mm^2 SiPM, for 4 mm^2 SiPM 17500
+#process.mix.digitizers.hgcalHEback.digiCfg.feCfg.adcThreshold_fC=0.5 # MIP threshold in digitizer
+#process.mix.digitizers.hgcalHEback.digiCfg.sigma=0.05 # sdPixels parameter name used instead of creating a new called sigma for simplicity TODO: fix
+#process.mix.digitizers.hgcalHEback.digiCfg.refGain=1.47 # Gain of 0.7 is for ConvGain 4, Overvoltage 2V. For testbeam 2mm^2 the gain should be 2.08. For testbeam 4mm^2 the gain should be 1.47
+#process.mix.digitizers.hgcalHEback.digiCfg.nTotalPE=17500 #cms.double(39984), # UPD: number of pixels for 9 mm^2 SiPM, for 4 mm^2 SiPM 17500
 print(process.mix.digitizers.hgcalHEback.digiCfg)
 
 #process.mix.digitizers.hgcalHEback.digiCfg.feCfg.targetMIPvalue_ADC=15  #increase granularity of the digitiser 

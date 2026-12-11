@@ -1,3 +1,4 @@
+#include "FWCore/MessageLogger/interface/MessageLogger.h"
 #include "SimCalorimetry/HGCalSimProducers/interface/HGCDigitizerBase.h"
 #include "DataFormats/HGCDigi/interface/HGCDigiCollections.h"
 #include "DataFormats/ForwardDetId/interface/HGCScintillatorDetId.h"
@@ -27,7 +28,7 @@ private:
   //calice-like digitization parameters
   uint32_t algo_;
   bool scaleByDose_, thresholdFollowsMIP_;
-  float keV2MIP_, noise_MIP_, gainValue_;
+  float keV2MIP_, noise_MIP_, refGain_;
   float nPEperMIP_, nTotalPE_, xTalk_, sigma_;
   std::string doseMapFile_, sipmMapFile_;
   HGCalSciNoiseMap scal_;
@@ -74,7 +75,7 @@ HGCHEbackDigitizer::HGCHEbackDigitizer(const edm::ParameterSet& ps) : HGCDigitiz
   this->det_ = DetId::HGCalHSc;
   nPEperMIP_ = cfg.getParameter<double>("nPEperMIP");
   nTotalPE_ = cfg.getParameter<double>("nTotalPE");
-  gainValue_ = cfg.getParameter<double>("gain");  // Constant SiPM gain in units of ADC for the calculation of digis
+  refGain_ = cfg.getParameter<double>("refGain");  // Constant SiPM gain in units of ADC for the calculation of digis
   sigma_ = cfg.getParameter<double>("sigma");
 
   scal_.setDoseMap(doseMapFile_, scaleByDoseAlgo);
@@ -283,18 +284,16 @@ void HGCHEbackDigitizer::runRealisticSciDigitizer(std::unique_ptr<HGCalDigiColle
   scal_.setGeometry(theGeom);  // unused at the moment, untested (10/2026)
 
   float scaledLYPerMip = -98.8;
-  float tunedNoise = nPEperMIP_ * noise_MIP_;  // flat noise case // UPD: outdated at the mement (10/2026)
+  float tunedNoise = nPEperMIP_ * noise_MIP_;  // flat noise case
   float vanillaADCThr = this->myFEelectronics_->getADCThreshold();  // vanilla thrs in MIPs
+  float maxADC(-1);
+  float gainValue(refGain_);
 
-  float maxADC(-1);  //vanilla will rely on what has been configured by default
-  float gainValue(gainValue_);
-
-  // threshold calcuilated based on the expected ADC for ope MIP * the vanilla threshold in MIPs:
+  // threshold calculated based on the expected ADC for ope MIP * the vanilla threshold in MIPs:
   uint32_t thrADC(thresholdFollowsMIP_ ? std::floor(vanillaADCThr * scaledLYPerMip * gainValue)
                                        : std::floor(vanillaADCThr));
   float nTotalPx(nTotalPE_);
-  //float xTalk(xTalk_);
-  int gainIdx(0);  // UPD: unused, incorrect assumption about channel equalisation
+  int gainIdx(0);
 
   for (const auto& id : validIds) {
     chargeColl.fill(0.f);
@@ -307,7 +306,7 @@ void HGCHEbackDigitizer::runRealisticSciDigitizer(std::unique_ptr<HGCalDigiColle
     int nPixels_sat_smear = -88;
     double radius;  //, x, y, z;
     //double tileE, tileA;
-    int pedestal = 150;  // value of the expected position of the pedestal determined for the runs
+    float pedestal(150);  // value of the expected position of the pedestal determined for the runs
 
     HGCScintillatorDetId scId(id.rawId());
     radius = static_cast<const HGCalGeometry*>(theGeom)->getPosition(scId).perp();
@@ -315,43 +314,54 @@ void HGCHEbackDigitizer::runRealisticSciDigitizer(std::unique_ptr<HGCalDigiColle
     //double edge(pow(static_cast<const HGCalGeometry*>(theGeom)->getArea(scId),0.5));
     //assert(edge>0.9*pow(static_cast<const HGCalGeometry*>(theGeom)->getArea(scId),0.5));
     //assert(edge<1.1*pow(static_cast<const HGCalGeometry*>(theGeom)->getArea(scId),0.5));
+
     auto opChar = scal_.scaleByDoseLy(scId, radius, edge, id.rawId(), sigma_);  // using new for digitiser update
     scaledLYPerMip = opChar.lySF;
-    tunedNoise = opChar.n / nPEperMIP_ * scaledLYPerMip;
-    gainIdx = opChar.gain;
+    if (scaleByDose_)
+      tunedNoise = opChar.n;
     float adcLsb = 1;
-    maxADC = 1024 - pedestal;  // UPD: max ADC not 1024, since some of it will be taken by the pedestal, recalculating.
-    if ((scId.layer() == 7 + 4) || (scId.layer() == 7 + 7) || (scId.layer() == 7 + 8)) {  // TESTBEAM
+    /*if ((scId.layer() == 7 + 4) || (scId.layer() == 7 + 7) || (scId.layer() == 7 + 8)) {  // TESTBEAM
       gainValue = 1.84;
       nTotalPx = 8649;
     } else {
       gainValue = 1.47;
       nTotalPx = 17459;
-    }
-    thrADC = std::floor(vanillaADCThr * scaledLYPerMip * gainValue);
-
-    //} // ----------------------------------------------------------------------------------------------------------------------------------
+    }*/
+    if(thresholdFollowsMIP_)
+      thrADC = std::floor(vanillaADCThr * scaledLYPerMip * gainValue);
 
     //set mean for poissonian noise
-    float meanN = std::pow(tunedNoise, 2);
+    float meanN = std::pow(tunedNoise, 2) / nPEperMIP_ * scaledLYPerMip;
+    if (scaleByDose_ && doNoise) {
+        pedestal=meanN;
+        if (scal_.ignoreAutoPedestalSubtraction())
+          pedestal = 0.f;
+    }
+    maxADC = 1024 - pedestal;  // max ADC not 1024, since some of it will be taken by the pedestal, recalculating.
 
     for (size_t i = 0; i < cell.hit_info[0].size(); ++i) {
+      if (debug && (cell.hit_info[0][i] > 0)) edm::LogVerbatim("Andreas") <<"Layer" << scId.layer() << " Ring" << scId.ring() << " Phi" << scId.iphi() << ": Energy in keV = " << cell.hit_info[0][i];
       //convert total energy keV->MIP, since converted to keV in accumulator
       float totalIniMIPs(cell.hit_info[0][i] * keV2MIP_);
+      if (debug && (cell.hit_info[0][i] > 0)) edm::LogVerbatim("Andreas") <<"Layer" << scId.layer() << " Ring" << scId.ring() << " Phi" << scId.iphi() << ": Energy in MIPs = " << totalIniMIPs;
 
       // generate the mean number of photo-electrons from the energy deposit
       int nPixels = std::floor(totalIniMIPs * scaledLYPerMip);
+      if (debug && (cell.hit_info[0][i] > 0)) edm::LogVerbatim("Andreas") <<"Layer" << scId.layer() << " Ring" << scId.ring() << " Phi" << scId.iphi() << ": nPixels = " << nPixels;
       // apply SiPM saturation function
       if (doSaturation) {
         nPixels_sat = std::floor(nTotalPx * (1 - vdt::fast_expf(-nPixels / nTotalPx)));
+        if (debug && (cell.hit_info[0][i] > 0)) edm::LogVerbatim("Andreas") <<"Layer" << scId.layer() << " Ring" << scId.ring() << " Phi" << scId.iphi() << ": nPixels saturated = " << nPixels_sat;
         // Binomial smearing to emulate statistical fluctuations for fired pixels
         if (doSmearing) {
           float prob = nPixels_sat / nTotalPx;
           nPixels_sat_smear = std::floor(CLHEP::RandBinomial::shoot(engine, nTotalPx, prob));
+          if (debug && (cell.hit_info[0][i] > 0)) edm::LogVerbatim("Andreas") <<"Layer" << scId.layer() << " Ring" << scId.ring() << " Phi" << scId.iphi() << ": nPixels saturated smeared = " << nPixels_sat_smear;
           if (doNoise) {
             //generate the noise associated to the dark current
             const uint32_t npeN = std::floor(CLHEP::RandPoissonQ::shoot(engine, meanN) + 0.5);
-            nPixels_sat_smear += npeN;
+            // subtract pedestal
+            nPixels_sat_smear += npeN - pedestal;
           }
           if (nPixels_sat_smear > 0) {
             simHitADC = nPixels_sat_smear * gainValue;
@@ -359,11 +369,12 @@ void HGCHEbackDigitizer::runRealisticSciDigitizer(std::unique_ptr<HGCalDigiColle
             simHitADC = 0.;
           }
         } else {
-          simHitADC = nPixels * gainValue;
+          simHitADC = nPixels_sat * gainValue;
         }
       } else {
         simHitADC = nPixels * gainValue;
       }
+      if (debug && (cell.hit_info[0][i] > 0)) edm::LogVerbatim("Andreas") <<"Layer" << scId.layer() << " Ring" << scId.ring() << " Phi" << scId.iphi() << ": simHitADC = " << simHitADC;
       //store ADC
       chargeColl[i] = simHitADC;
 
