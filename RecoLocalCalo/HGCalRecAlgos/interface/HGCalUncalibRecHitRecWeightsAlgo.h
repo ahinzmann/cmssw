@@ -79,7 +79,10 @@ public:
         // need to increment by one so TDC doesn't overlap with ADC last bin
         // LG (11/04/2016):
         // offset the TDC upwards to reflect the bin center
-        amplitude_ = (std::floor(tdcOnsetfC_ / adcLSB_) + 1.0) * adcLSB_ + (double(sample.data()) + 0.5) * tdcLSB_;
+        if (dataFrame.id().det() == DetId::HGCalHSc)
+          amplitude_ = (double(sample.data()) + 0.5) * tdcLSB_;
+        else
+          amplitude_ = (std::floor(tdcOnsetfC_ / adcLSB_) + 1.0) * adcLSB_ + (double(sample.data()) + 0.5) * tdcLSB_;
       } else {
         amplitude_ = double(sample.data()) * adcLSB_;  // why do we not have +0.5 here ?
       }  //mode()
@@ -99,7 +102,8 @@ public:
     int thickness = (ddd_ != nullptr) ? ddd_->waferType(dataFrame.id(), false) : 0;
 
     if (dataFrame.id().det() == DetId::HGCalHSc) {
-      double gain = fCPerMIP_[1];
+      double overVoltage = fCPerMIP_[0];
+      double gain = fCPerMIP_[1] * overVoltage/4.;
       double nTotalPx = fCPerMIP_[2];
       HGCScintillatorDetId scId(dataFrame.id().rawId());
       /*if ((scId.layer() == 7 + 4) || (scId.layer() == 7 + 7) || (scId.layer() == 7 + 8)) {  // TESTBEAM
@@ -113,7 +117,7 @@ public:
       //double edge = pow(geom_->getArea(scId),0.5);
       //assert(edge<1.1*pow(geom_->getArea(scId),0.5));
       //assert(edge>0.9*pow(geom_->getArea(scId),0.5));
-      double ly(HGCalSciNoiseMap::lyVsize(scId.type(), 0, edge, 9, 1.65));
+      double ly(HGCalSciNoiseMap::lyVsize(scId.type(), 0, edge, 9, overVoltage));
       /*if ((scId.layer() == 7 + 4) || (scId.layer() == 7 + 7) ||
           (scId.layer() == 7 + 8))  // CERN stack FNAL layers with 2mm2
         ly = HGCalSciNoiseMap::lyVsize(2, 10, edge, 2, 4);

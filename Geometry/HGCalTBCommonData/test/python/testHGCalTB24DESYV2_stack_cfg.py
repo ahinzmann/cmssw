@@ -5,7 +5,7 @@ particleEnergy=20
 #particle="muon"
 #particleEnergy=200
 
-pgun_pos="_cernstack_2026Dec1_phase2like_gain0p35_ov1p65_debugging"
+pgun_pos="_cernstack_2026Dec11_phase2like_cg1_ov1p65"
 
 #pgun_pos="_200events_x2_y160_z400_digitiser_mipthreshold_granularity30_adjusted"#####
 

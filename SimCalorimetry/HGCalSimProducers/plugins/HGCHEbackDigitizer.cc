@@ -28,7 +28,7 @@ private:
   //calice-like digitization parameters
   uint32_t algo_;
   bool scaleByDose_, thresholdFollowsMIP_;
-  float keV2MIP_, noise_MIP_, refGain_;
+  float keV2MIP_, noise_MIP_, gain_, overVoltage_;
   float nPEperMIP_, nTotalPE_, xTalk_, sigma_;
   std::string doseMapFile_, sipmMapFile_;
   HGCalSciNoiseMap scal_;
@@ -75,7 +75,8 @@ HGCHEbackDigitizer::HGCHEbackDigitizer(const edm::ParameterSet& ps) : HGCDigitiz
   this->det_ = DetId::HGCalHSc;
   nPEperMIP_ = cfg.getParameter<double>("nPEperMIP");
   nTotalPE_ = cfg.getParameter<double>("nTotalPE");
-  refGain_ = cfg.getParameter<double>("refGain");  // Constant SiPM gain in units of ADC for the calculation of digis
+  gain_ = cfg.getParameter<double>("gain");  // ConvGain/2. times reference SiPM gain (at ConvGain=2) in units of ADC for the calculation of digis
+  overVoltage_ = cfg.getParameter<double>("overVoltage");
   sigma_ = cfg.getParameter<double>("sigma");
 
   scal_.setDoseMap(doseMapFile_, scaleByDoseAlgo);
@@ -269,7 +270,7 @@ void HGCHEbackDigitizer::runRealisticSciDigitizer(std::unique_ptr<HGCalDigiColle
                                                   const std::unordered_set<DetId>& validIds,
                                                   CLHEP::HepRandomEngine* engine) {
   //switch to true if you want to print some details
-  constexpr bool debug(false);
+  constexpr bool debug(true);
   constexpr bool doSaturation(true);  // flag to perform emulation of saturation of SiPM pixels
   constexpr bool doSmearing(true);    // flag to perform emulation of statistical fluctiations of n of fired pixels
   constexpr bool doNoise(false);      // flag to add noise
@@ -287,7 +288,7 @@ void HGCHEbackDigitizer::runRealisticSciDigitizer(std::unique_ptr<HGCalDigiColle
   float tunedNoise = nPEperMIP_ * noise_MIP_;  // flat noise case
   float vanillaADCThr = this->myFEelectronics_->getADCThreshold();  // vanilla thrs in MIPs
   float maxADC(-1);
-  float gainValue(refGain_);
+  float gainValue(gain_ * overVoltage_/4.);
 
   // threshold calculated based on the expected ADC for ope MIP * the vanilla threshold in MIPs:
   uint32_t thrADC(thresholdFollowsMIP_ ? std::floor(vanillaADCThr * scaledLYPerMip * gainValue)
